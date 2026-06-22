@@ -16,6 +16,11 @@ import {
 	OutputOptions,
 } from "../../types/index.js"
 import MondialRelayClient from "./client.js"
+import {
+	buildVariantWeightMap,
+	computeTotalWeightGrams,
+} from "./weight.js"
+import { computeDeclaredValueEuros } from "./value.js"
 
 type InjectedDependencies = {
 	logger: Logger
@@ -235,15 +240,23 @@ class MondialRelayFulfillmentService extends AbstractFulfillmentProviderService 
 
 		this.logger_.info(`[Mondial Relay] shippingAddress: ${JSON.stringify(shippingAddress)}`)
 
-		// Calculate total weight from items
-		const totalWeight = items.reduce((acc, item) => {
-			const quantity = (item?.quantity as number) ?? 1
-			const variant = item?.variant as Record<string, unknown> | undefined
-			const weight = (variant?.weight as number) ?? 500
-			return acc + quantity * weight
-		}, 0)
+		// Calculate total weight from items.
+		// Fulfillment items don't carry `variant`, so the real per-unit weight is read from
+		// the hydrated order (order.items[].variant.weight) and mapped by line_item_id.
+		const weightByLineItem = buildVariantWeightMap(order as any)
+		const totalWeight = computeTotalWeightGrams(items as any, weightByLineItem)
 
 		this.logger_.info(`[Mondial Relay] totalWeight: ${totalWeight}g`)
+
+		// Declared value (insurance) sent to MR as ShipmentValue (Amount is a float in euros).
+		// NB: log the raw totals to confirm the euros unit assumption on the first real run.
+		const declaredValueEuros = computeDeclaredValueEuros(order as any)
+		this.logger_.info(
+			`[Mondial Relay] declared value: item_total=${order?.item_total}, total=${order?.total} -> ${declaredValueEuros} EUR`
+		)
+		const shipmentValue = declaredValueEuros > 0
+			? { currency: "EUR", amount: declaredValueEuros }
+			: undefined
 
 		const parcels = [
 			{
@@ -320,6 +333,7 @@ class MondialRelayFulfillmentService extends AbstractFulfillmentProviderService 
 					collectionMode,
 					parcels,
 					deliveryInstruction: "",
+					shipmentValue,
 					sender: {
 						title: businessAddress?.title ?? "",
 						firstname: businessAddress?.firstname ?? "",
@@ -344,7 +358,13 @@ class MondialRelayFulfillmentService extends AbstractFulfillmentProviderService 
 						city: (shippingAddress?.city as string) ?? "",
 						addressAdd1: "",
 						mobileNo: (shippingAddress?.phone as string) ?? "",
-						email: (order?.email as string) ?? "",
+						// order.email is NOT loaded by the order fulfillment workflow; fall back to
+						// the (loaded) customer.email, then to the address email.
+						email:
+							(order?.email as string) ??
+							((order?.customer as Record<string, unknown> | undefined)?.email as string) ??
+							(shippingAddress?.email as string) ??
+							"",
 					},
 				},
 			],
@@ -386,13 +406,17 @@ class MondialRelayFulfillmentService extends AbstractFulfillmentProviderService 
 		const addressMetadata = shippingAddress?.metadata as Record<string, unknown> | undefined
 		const isLocker = addressMetadata?.isLocker === true
 
-		// Calculate total weight from items
-		const totalWeight = items?.reduce((acc, item) => {
-			const quantity = (item?.quantity as number) ?? 1
-			const variant = item?.variant as Record<string, unknown> | undefined
-			const weight = (variant?.weight as number) ?? 500
-			return acc + quantity * weight
-		}, 0) ?? 500
+		// Calculate total weight from items.
+		// Same as createFulfillment: fulfillment items carry no variant, so read the real
+		// per-unit weight from the hydrated order (here available via fulfillment.order).
+		const weightByLineItem = buildVariantWeightMap(order as any)
+		const totalWeight = computeTotalWeightGrams(items as any, weightByLineItem)
+
+		// Declared value (insurance), float euros — see createFulfillment.
+		const declaredValueEuros = computeDeclaredValueEuros(order as any)
+		const shipmentValue = declaredValueEuros > 0
+			? { currency: "EUR", amount: declaredValueEuros }
+			: undefined
 
 		const parcels = [
 			{
@@ -449,6 +473,7 @@ class MondialRelayFulfillmentService extends AbstractFulfillmentProviderService 
 					collectionMode,
 					parcels,
 					deliveryInstruction: "",
+					shipmentValue,
 					// For returns, sender is the customer
 					sender: {
 						title: "",
@@ -461,7 +486,12 @@ class MondialRelayFulfillmentService extends AbstractFulfillmentProviderService 
 						city: (shippingAddress?.city as string) ?? "",
 						addressAdd1: "",
 						mobileNo: (shippingAddress?.phone as string) ?? "",
-						email: (order?.email as string) ?? "",
+						// Same fallback chain as createFulfillment (order.email is not loaded).
+						email:
+							(order?.email as string) ??
+							((order?.customer as Record<string, unknown> | undefined)?.email as string) ??
+							(shippingAddress?.email as string) ??
+							"",
 					},
 					// Recipient is the business
 					recipient: {

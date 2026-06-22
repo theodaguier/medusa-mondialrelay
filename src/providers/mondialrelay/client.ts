@@ -166,7 +166,11 @@ class MondialRelayClient {
         <CustomerNo>${shipment.customerNo
 					}</CustomerNo>
         <ParcelCount>${shipment.parcelCount
-					}</ParcelCount>
+					}</ParcelCount>${shipment.shipmentValue
+					? `
+        <ShipmentValue Currency="${shipment.shipmentValue.currency}" Amount="${shipment.shipmentValue.amount}"/>`
+					: ""
+				}
         <DeliveryMode Mode="${shipment.deliveryMode.mode
 					}" Location="${shipment.deliveryMode.location
 					}"/>
