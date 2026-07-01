@@ -1,15 +1,13 @@
 /**
- * Poids du colis pour Mondial Relay.
+ * Parcel weight for Mondial Relay.
  *
- * Le bug historique : `createFulfillment` / `createReturnFulfillment` recevaient des
- * *fulfillment items* qui ne portent jamais de `variant` (uniquement `line_item_id`,
- * `quantity`, `title`, `sku`, `barcode`). Le poids retombait donc systématiquement sur le
- * fallback de 500 g/unité.
+ * Historical bug: `createFulfillment` / `createReturnFulfillment` receive *fulfillment items*
+ * that never carry a `variant` (only `line_item_id`, `quantity`, `title`, `sku`, `barcode`),
+ * so the weight always fell back to 500 g/unit.
  *
- * Le vrai poids de variante est en revanche présent sur l'`order` hydraté passé au provider
- * (le core charge `items.variant.weight`). On construit donc une map
- * `line_item_id -> poids variante` depuis `order.items`, puis on l'applique aux fulfillment
- * items via leur `line_item_id`.
+ * The real variant weight is however present on the hydrated `order` passed to the provider
+ * (the core loads `items.variant.weight`). So we build a `line_item_id -> variant weight` map
+ * from `order.items`, then apply it to the fulfillment items via their `line_item_id`.
  */
 
 export const DEFAULT_ITEM_WEIGHT_GRAMS = 500
@@ -37,13 +35,13 @@ type FulfillmentItemLike = {
 }
 
 /**
- * Construit une map `line_item_id -> poids unité vendable (grammes)` à partir d'un order
- * hydraté. On ne retient que les poids strictement positifs et finis.
+ * Builds a `line_item_id -> sellable-unit weight (grams)` map from a hydrated order. Only
+ * strictly positive, finite weights are kept.
  *
- * Chaîne de fallback : `variant.weight` puis `variant.product.weight`. NB : avec
- * l'hydratation par défaut du core, `variant.product.weight` n'est PAS chargé pour les
- * fulfillments — la branche produit est donc inerte aujourd'hui, mais conservée car correcte
- * si la donnée venait à être présente. En pratique : renseigner le poids sur la variante.
+ * Fallback chain: `variant.weight` then `variant.product.weight`. NB: with the core's default
+ * hydration, `variant.product.weight` is NOT loaded for fulfillments — so the product branch
+ * is inert today, but kept because it is correct should the data ever be present. In practice:
+ * set the weight on the variant.
  */
 export function buildVariantWeightMap(order: OrderLike): Map<string, number> {
 	const map = new Map<string, number>()
@@ -65,15 +63,15 @@ export function buildVariantWeightMap(order: OrderLike): Map<string, number> {
 }
 
 /**
- * Poids total du colis (grammes) pour les fulfillment items donnés, en utilisant les vrais
- * poids de variante issus de `weightByLineItem`. Tombe sur `fallbackPerUnit` (500 g) par unité
- * quand le poids d'une ligne est inconnu, et sur ce même fallback si la liste est vide ou si le
- * total calculé est nul — comportement identique à l'historique, donc sans régression.
+ * Total parcel weight (grams) for the given fulfillment items, using the real variant weights
+ * from `weightByLineItem`. Falls back to `fallbackPerUnit` (500 g) per unit when a line's
+ * weight is unknown, and to that same fallback when the list is empty or the computed total is
+ * zero — identical to the historical behaviour, so no regression.
  *
- * NB cas kit : pour une variante à `required_quantity > 1`, la `quantity` du fulfillment item
- * est déjà `required_quantity × quantité commandée` (cf. core `prepareFulfillmentData`). Le
- * poids étant celui d'une unité vendable, on aurait un léger sur-comptage. Hors scope : on
- * suppose `required_quantity = 1` (cas normal).
+ * NB kit case: for a variant with `required_quantity > 1`, the fulfillment item `quantity` is
+ * already `required_quantity × ordered quantity` (see core `prepareFulfillmentData`). Since the
+ * weight is that of one sellable unit, this would slightly over-count. Out of scope: we assume
+ * `required_quantity = 1` (the normal case).
  */
 export function computeTotalWeightGrams(
 	items: FulfillmentItemLike[] | null | undefined,

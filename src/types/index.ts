@@ -31,7 +31,7 @@ export interface Parcel {
 
 export interface ShipmentValue {
 	currency: string;
-	/** Montant en euros (float), cf. XSD MR : MonetaryAmountType.Amount = float. */
+	/** Amount in euros (float), per MR XSD: MonetaryAmountType.Amount = float. */
 	amount: number;
 }
 

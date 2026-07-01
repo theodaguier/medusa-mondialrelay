@@ -8,4 +8,6 @@ module.exports = {
 	testMatch: ["**/*.integration.spec.ts"],
 	// Real network round-trips: give them room.
 	testTimeout: 30000,
+	// Load .env (gitignored) for local runs before the tests read process.env.
+	setupFiles: ["<rootDir>/jest.integration.setup.js"],
 }

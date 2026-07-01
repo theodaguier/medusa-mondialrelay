@@ -1,15 +1,20 @@
 /**
- * Tests d'intégration — tapent RÉELLEMENT le sandbox Mondial Relay.
+ * Integration tests — these hit the REAL Mondial Relay sandbox.
  *
- * But : valider le contrat XML du plugin contre le vrai service MR, en particulier le
- * `<ShipmentValue Currency="EUR" Amount="…"/>` ajouté récemment (forme attribut + position),
- * que les tests unitaires (logique pure) ne peuvent pas vérifier.
+ * Goal: validate the plugin's XML contract against the live MR service, in particular the
+ * recently added `<ShipmentValue Currency="EUR" Amount="…"/>` (attribute form + position),
+ * which the (pure-logic) unit tests cannot cover.
  *
- * Lancer :
+ * Run:
  *   MR_LOGIN=... MR_PASSWORD=... MR_CUSTOMER_ID=... npm run test:integration
  *
- * Sans ces 3 variables d'env, la suite est automatiquement SKIPPÉE (CI verte sans creds).
- * Variables optionnelles : MR_SANDBOX_URL, MR_CULTURE, MR_SENDER_* (voir .env.template).
+ * Without these 3 env vars the suite is automatically SKIPPED (green CI without creds).
+ * Optional vars: MR_SANDBOX_URL, MR_CULTURE, MR_SENDER_*, MR_DEBUG (see .env.template).
+ *
+ * ⚠️ PREREQUISITE: an MR sandbox account with API V2.0 **explicitly activated** (by the MR
+ * sales advisor). Without activation, MR always returns `Code=99999 "Numéro de référence
+ * inconnu"` regardless of the payload — this is NOT a plugin bug. Set MR_DEBUG=1 to log the
+ * outgoing XML and the raw response.
  */
 import MondialRelayClient from "../client.js"
 import type { Address, ShipmentCreationRequest } from "../../../types/index.js"
@@ -32,15 +37,18 @@ const describeIfCreds = hasCreds ? describe : describe.skip
 if (!hasCreds) {
 	// eslint-disable-next-line no-console
 	console.warn(
-		"[MR integration] MR_LOGIN / MR_PASSWORD / MR_CUSTOMER_ID absents -> suite skippée."
+		"[MR integration] MR_LOGIN / MR_PASSWORD / MR_CUSTOMER_ID missing -> suite skipped."
 	)
 }
 
-const noopLogger = {
-	info: () => {},
-	warn: () => {},
-	error: () => {},
-	debug: () => {},
+// MR_DEBUG is opt-in (set it in .env or the shell to log the outgoing XML + raw response).
+// The console logger below still surfaces every MR status code/message on failure.
+
+const consoleLogger = {
+	info: (m: string) => console.log(m),
+	warn: (m: string) => console.warn(m),
+	error: (m: string) => console.error(m),
+	debug: (m: string) => console.debug(m),
 } as any
 
 const senderAddress: Address = {
@@ -86,7 +94,8 @@ function buildRequest(
 		outputOptions: { outputType: "PdfUrl", outputFormat: "A4" },
 		shipmentsList: [
 			{
-				orderNo: `IT-${Date.now()}`,
+				// XSD: OrderNo maxLength = 15.
+				orderNo: `IT${Date.now().toString().slice(-12)}`,
 				customerNo: "",
 				parcelCount: 1,
 				// Home delivery: no parcel shop id required (simplest reliable sandbox case).
@@ -114,7 +123,7 @@ function makeClient(): MondialRelayClient {
 			culture: MR_CULTURE,
 			businessAddress: senderAddress,
 		},
-		noopLogger
+		consoleLogger
 	)
 }
 
