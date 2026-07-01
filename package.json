@@ -33,6 +33,7 @@
 		"watch": "medusa plugin:develop",
 		"publish:local": "medusa plugin:publish",
 		"test": "jest --passWithNoTests src",
+		"test:integration": "jest --config jest.integration.config.js --runInBand",
 		"prepublishOnly": "medusa plugin:build"
 	},
 	"dependencies": {

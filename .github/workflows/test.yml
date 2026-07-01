@@ -1,0 +1,64 @@
+name: Tests
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit:
+    name: Unit tests & build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      - name: Unit tests
+        run: npm test
+
+  integration:
+    name: Integration tests (MR sandbox)
+    needs: unit
+    # Secrets aren't exposed to fork PRs; run on internal pushes / manual trigger only.
+    # If the MR_* secrets are unset, the suite skips itself and this job stays green.
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Integration tests
+        run: npm run test:integration
+        env:
+          MR_LOGIN: ${{ secrets.MR_LOGIN }}
+          MR_PASSWORD: ${{ secrets.MR_PASSWORD }}
+          MR_CUSTOMER_ID: ${{ secrets.MR_CUSTOMER_ID }}
+          # Optionnels — décommenter/ajouter en secrets si le sandbox exige un expéditeur précis :
+          # MR_SANDBOX_URL: ${{ secrets.MR_SANDBOX_URL }}
+          # MR_SENDER_FIRSTNAME: ${{ secrets.MR_SENDER_FIRSTNAME }}
+          # MR_SENDER_LASTNAME: ${{ secrets.MR_SENDER_LASTNAME }}
+          # MR_SENDER_STREET: ${{ secrets.MR_SENDER_STREET }}
+          # MR_SENDER_POSTCODE: ${{ secrets.MR_SENDER_POSTCODE }}
+          # MR_SENDER_CITY: ${{ secrets.MR_SENDER_CITY }}
+          # MR_SENDER_PHONE: ${{ secrets.MR_SENDER_PHONE }}
+          # MR_SENDER_EMAIL: ${{ secrets.MR_SENDER_EMAIL }}
