@@ -29,6 +29,12 @@ export interface Parcel {
 	};
 }
 
+export interface ShipmentValue {
+	currency: string;
+	/** Amount in euros (float), per MR XSD: MonetaryAmountType.Amount = float. */
+	amount: number;
+}
+
 export interface Shipment {
 	orderNo: string;
 	customerNo: string;
@@ -37,6 +43,7 @@ export interface Shipment {
 	collectionMode: CollectionMode;
 	parcels: Parcel[];
 	deliveryInstruction: string;
+	shipmentValue?: ShipmentValue;
 	sender: Address;
 	recipient: Address;
 }

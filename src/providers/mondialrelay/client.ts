@@ -37,9 +37,25 @@ class MondialRelayClient {
 		this.logger = logger;
 	}
 
+	// Redact credentials before logging the outgoing XML.
+	private redact(xml: string): string {
+		return xml
+			.replace(/<Login>.*?<\/Login>/s, "<Login>***</Login>")
+			.replace(/<Password>.*?<\/Password>/s, "<Password>***</Password>")
+			.replace(/<CustomerId>.*?<\/CustomerId>/s, "<CustomerId>***</CustomerId>");
+	}
+
 	private async sendRequest(
 		xmlRequest: string
 	): Promise<any> {
+		const debug = Boolean(process.env.MR_DEBUG);
+
+		if (debug) {
+			this.logger.info(
+				`[Mondial Relay] Request XML:\n${this.redact(xmlRequest)}`
+			);
+		}
+
 		try {
 			const response = await axios.post(
 				`${this.apiBaseUrl}`,
@@ -55,6 +71,12 @@ class MondialRelayClient {
 			if (response.status !== 200) {
 				throw new Error(
 					"Failed to create shipment"
+				);
+			}
+
+			if (debug) {
+				this.logger.info(
+					`[Mondial Relay] Response XML:\n${response.data}`
 				);
 			}
 
@@ -166,7 +188,11 @@ class MondialRelayClient {
         <CustomerNo>${shipment.customerNo
 					}</CustomerNo>
         <ParcelCount>${shipment.parcelCount
-					}</ParcelCount>
+					}</ParcelCount>${shipment.shipmentValue
+					? `
+        <ShipmentValue Currency="${shipment.shipmentValue.currency}" Amount="${shipment.shipmentValue.amount}"/>`
+					: ""
+				}
         <DeliveryMode Mode="${shipment.deliveryMode.mode
 					}" Location="${shipment.deliveryMode.location
 					}"/>

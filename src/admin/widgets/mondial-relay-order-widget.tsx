@@ -1,3 +1,4 @@
+import React from 'react';
 import { defineWidgetConfig } from "@medusajs/admin-sdk"
 import { DetailWidgetProps, AdminOrder } from "@medusajs/framework/types"
 import { Container, Heading, Button, Text, Badge } from "@medusajs/ui"
